@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 
+const FREE_LIMIT = 5
+
 export default function Home() {
   const [user, setUser] = useState<any>(null)
   const [agents, setAgents] = useState<any[]>([])
@@ -11,6 +13,7 @@ export default function Home() {
   const [goal, setGoal] = useState('')
   const [results, setResults] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState<string | null>(null)
+  const [runsThisMonth, setRunsThisMonth] = useState(0)
   const supabase = createClient()
   const router = useRouter()
 
@@ -20,17 +23,45 @@ export default function Home() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return router.push('/login')
     setUser(user)
-    const { data } = await supabase.from('agents').select('*').order('created_at', { ascending: false })
-    setAgents(data || [])
+
+    const { data: agentsData } = await supabase
+      .from('agents')
+      .select('*')
+      .order('created_at', { ascending: false })
+    setAgents(agentsData || [])
+
+    // Count runs this month
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+
+    const { count } = await supabase
+      .from('agent_runs')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .gte('created_at', startOfMonth.toISOString())
+
+    setRunsThisMonth(count || 0)
   }
 
   async function createAgent() {
     if (!name.trim()) return
-    await supabase.from('agents').insert({ user_id: user.id, name: name.trim(), goal: goal.trim() })
-    setName(''); setGoal(''); load()
+    await supabase.from('agents').insert({
+      user_id: user.id,
+      name: name.trim(),
+      goal: goal.trim()
+    })
+    setName('')
+    setGoal('')
+    load()
   }
 
   async function runAgent(agent: any) {
+    if (runsThisMonth >= FREE_LIMIT) {
+      alert(`You’ve used your ${FREE_LIMIT} free runs this month. Upgrade to continue.`)
+      return
+    }
+
     setLoading(agent.id)
     const response = await fetch('/api/run', {
       method: 'POST',
@@ -39,11 +70,18 @@ export default function Home() {
     })
     const data = await response.json()
     const result = data.result || data.error || 'No result'
+
     setResults(prev => ({ ...prev, [agent.id]: result }))
     setLoading(null)
+
     await supabase.from('agent_runs').insert({
-      agent_id: agent.id, user_id: user.id, result, status: data.error ? 'error' : 'completed'
+      agent_id: agent.id,
+      user_id: user.id,
+      result,
+      status: data.error ? 'error' : 'completed'
     })
+
+    setRunsThisMonth(prev => prev + 1)
   }
 
   if (!user) return <div className="min-h-screen bg-[#fafbfc]" />
@@ -51,10 +89,13 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#fafbfc]">
       <div className="max-w-2xl mx-auto px-6 py-16">
-        <div className="flex items-center justify-between mb-12">
+        <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-semibold text-neutral-900 tracking-tight">Aether</h1>
             <p className="text-neutral-500 text-sm mt-0.5">{user.email}</p>
+          </div>
+          <div className="text-sm text-neutral-500">
+            {runsThisMonth} / {FREE_LIMIT} runs this month
           </div>
         </div>
 
@@ -93,7 +134,7 @@ export default function Home() {
                 </div>
                 <button
                   onClick={() => runAgent(agent)}
-                  disabled={loading === agent.id}
+                  disabled={loading === agent.id || runsThisMonth >= FREE_LIMIT}
                   className="text-sm font-medium text-neutral-700 border border-neutral-300 rounded-lg px-3.5 py-1.5 hover:bg-neutral-50 transition disabled:opacity-50"
                 >
                   {loading === agent.id ? 'Running…' : 'Run'}
