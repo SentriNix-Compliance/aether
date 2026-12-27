@@ -9,9 +9,9 @@ const FREE_LIMIT = 5
 export default function Home() {
   const [user, setUser] = useState<any>(null)
   const [agents, setAgents] = useState<any[]>([])
+  const [runs, setRuns] = useState<Record<string, any[]>>({})
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
-  const [results, setResults] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState<string | null>(null)
   const [runsThisMonth, setRunsThisMonth] = useState(0)
   const supabase = createClient()
@@ -29,6 +29,25 @@ export default function Home() {
       .select('*')
       .order('created_at', { ascending: false })
     setAgents(agentsData || [])
+
+    // Load recent runs for each agent
+    if (agentsData && agentsData.length > 0) {
+      const agentIds = agentsData.map(a => a.id)
+      const { data: runsData } = await supabase
+        .from('agent_runs')
+        .select('*')
+        .in('agent_id', agentIds)
+        .order('created_at', { ascending: false })
+
+      const grouped: Record<string, any[]> = {}
+      runsData?.forEach(run => {
+        if (!grouped[run.agent_id]) grouped[run.agent_id] = []
+        if (grouped[run.agent_id].length < 3) {
+          grouped[run.agent_id].push(run)
+        }
+      })
+      setRuns(grouped)
+    }
 
     // Count runs this month
     const startOfMonth = new Date()
@@ -58,7 +77,7 @@ export default function Home() {
 
   async function runAgent(agent: any) {
     if (runsThisMonth >= FREE_LIMIT) {
-      alert(`You’ve used your ${FREE_LIMIT} free runs this month. Upgrade to continue.`)
+      alert(`You’ve used your ${FREE_LIMIT} free runs this month.`)
       return
     }
 
@@ -71,9 +90,6 @@ export default function Home() {
     const data = await response.json()
     const result = data.result || data.error || 'No result'
 
-    setResults(prev => ({ ...prev, [agent.id]: result }))
-    setLoading(null)
-
     await supabase.from('agent_runs').insert({
       agent_id: agent.id,
       user_id: user.id,
@@ -81,7 +97,8 @@ export default function Home() {
       status: data.error ? 'error' : 'completed'
     })
 
-    setRunsThisMonth(prev => prev + 1)
+    setLoading(null)
+    load()
   }
 
   if (!user) return <div className="min-h-screen bg-[#fafbfc]" />
@@ -124,7 +141,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           {agents.map((agent) => (
             <div key={agent.id} className="bg-white border border-neutral-200 rounded-2xl p-5 shadow-sm">
               <div className="flex items-start justify-between">
@@ -140,11 +157,19 @@ export default function Home() {
                   {loading === agent.id ? 'Running…' : 'Run'}
                 </button>
               </div>
-              {results[agent.id] && (
-                <div className="mt-4 pt-4 border-t border-neutral-100">
-                  <p className="text-sm text-neutral-700 whitespace-pre-wrap leading-relaxed">
-                    {results[agent.id]}
-                  </p>
+
+              {runs[agent.id] && runs[agent.id].length > 0 && (
+                <div className="mt-4 pt-4 border-t border-neutral-100 space-y-3">
+                  {runs[agent.id].map((run) => (
+                    <div key={run.id} className="text-sm">
+                      <p className="text-neutral-400 text-xs mb-1">
+                        {new Date(run.created_at).toLocaleString()}
+                      </p>
+                      <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed">
+                        {run.result}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
