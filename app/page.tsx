@@ -24,13 +24,30 @@ type Run = {
 }
 
 const primaryButton =
-  'inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500'
+  'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-[15px] font-semibold text-white shadow-sm shadow-indigo-900/20 transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none'
 
-const quietButton =
-  'inline-flex h-10 shrink-0 items-center justify-center rounded-lg px-3 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900'
+const themes = [
+  { tile: 'bg-indigo-100', panel: 'bg-indigo-50', bar: 'bg-indigo-200', track: '#c7d2fe', stroke: '#4f46e5' },
+  { tile: 'bg-sky-100', panel: 'bg-sky-50', bar: 'bg-sky-200', track: '#bae6fd', stroke: '#0284c7' },
+  { tile: 'bg-teal-100', panel: 'bg-teal-50', bar: 'bg-teal-200', track: '#99f6e4', stroke: '#0d9488' },
+  { tile: 'bg-violet-100', panel: 'bg-violet-50', bar: 'bg-violet-200', track: '#ddd6fe', stroke: '#7c3aed' },
+  { tile: 'bg-fuchsia-100', panel: 'bg-fuchsia-50', bar: 'bg-fuchsia-200', track: '#f5d0fe', stroke: '#c026d3' },
+]
 
-const field =
-  'w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 placeholder:text-neutral-500 transition-colors focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 sm:text-[15px]'
+const starters = [
+  {
+    name: 'Newsletter ideas',
+    goal: 'Suggest three newsletter ideas for new freelancers. One line each, no jargon.',
+  },
+  {
+    name: 'Proposal draft',
+    goal: 'Draft a one-page proposal template for a freelance website project. Include scope, timeline and price.',
+  },
+  {
+    name: 'Blog outline',
+    goal: 'Outline a 900-word blog post on pricing your first client project. Give each section a clear takeaway.',
+  },
+]
 
 export default function Home() {
   const [supabase] = useState(() => createClient())
@@ -42,7 +59,6 @@ export default function Home() {
   const [runsThisMonth, setRunsThisMonth] = useState(0)
   const [ready, setReady] = useState(false)
 
-  const [formOpen, setFormOpen] = useState(false)
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [creating, setCreating] = useState(false)
@@ -128,7 +144,6 @@ export default function Home() {
     } else {
       setName('')
       setGoal('')
-      setFormOpen(false)
       await load()
     }
     setCreating(false)
@@ -171,54 +186,100 @@ export default function Home() {
 
   const limitReached = runsThisMonth >= FREE_LIMIT
   const isEmpty = agents.length === 0
-  const showForm = formOpen || isEmpty
 
   return (
-    <div className="min-h-screen bg-neutral-50 font-sans text-neutral-900 scheme-light">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-5 sm:px-8">
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 scheme-light">
+      <div className="relative overflow-hidden bg-linear-to-br from-indigo-200 via-indigo-100 to-sky-100 pb-32">
+        <Orbits />
+
+        <header className="relative mx-auto flex h-20 max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex items-center gap-2.5">
             <Mark />
-            <span className="text-[17px] font-semibold tracking-tight">Aether</span>
+            <span className="text-xl font-semibold tracking-tight">Aether</span>
           </div>
-          <div className="flex min-w-0 items-center gap-5 text-sm text-neutral-600">
-            <Usage used={runsThisMonth} />
-            <span className="hidden min-w-0 truncate border-l border-neutral-200 pl-5 sm:block">
-              {user.email}
-            </span>
-          </div>
-        </div>
-      </header>
+          <span className="min-w-0 truncate text-sm font-medium text-slate-700">{user.email}</span>
+        </header>
 
-      <main className="mx-auto max-w-4xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
-            {isEmpty ? 'Create your first agent' : 'Your agents'}
-          </h1>
-          {!showForm && (
-            <button type="button" onClick={() => setFormOpen(true)} className={primaryButton}>
-              New agent
+        <div className="relative mx-auto flex max-w-5xl flex-col gap-8 px-5 pb-10 pt-6 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:pt-10">
+          <div>
+            <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.035em] text-balance sm:text-[56px]">
+              {isEmpty ? 'Create your first agent' : 'What needs doing?'}
+            </h1>
+            <p className="mt-4 max-w-md text-[17px] leading-relaxed text-slate-700">
+              Give an agent a goal, run it, and its results are saved here.
+            </p>
+          </div>
+          <Usage used={runsThisMonth} />
+        </div>
+      </div>
+
+      <main className="relative mx-auto -mt-32 max-w-5xl px-5 pb-24 sm:px-8">
+        <form
+          onSubmit={createAgent}
+          className="rounded-3xl border border-white bg-white p-5 shadow-xl shadow-indigo-950/10 transition-shadow focus-within:shadow-2xl focus-within:shadow-indigo-950/15 sm:p-7"
+        >
+          <div className="flex items-center gap-4">
+            <AgentIcon name={name.trim()} />
+            <div className="min-w-0 flex-1">
+              <label htmlFor="agent-name" className="sr-only">
+                Agent name
+              </label>
+              <input
+                id="agent-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Name your agent"
+                autoComplete="off"
+                className="w-full border-b-2 border-slate-200 bg-transparent py-2 text-xl font-semibold tracking-tight placeholder:font-medium placeholder:text-slate-500 transition-colors focus:border-indigo-600 focus:outline-none sm:text-2xl"
+              />
+            </div>
+          </div>
+
+          <label htmlFor="agent-goal" className="sr-only">
+            Goal
+          </label>
+          <textarea
+            id="agent-goal"
+            value={goal}
+            onChange={(event) => setGoal(event.target.value)}
+            rows={3}
+            placeholder="Describe its goal, and what a good result looks like."
+            className="mt-5 w-full resize-y rounded-2xl border border-transparent bg-slate-100 px-4 py-3.5 text-base leading-relaxed placeholder:text-slate-600 transition-colors focus:border-indigo-600 focus:bg-white focus:outline-none"
+          />
+
+          <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-sm text-slate-600">Try</span>
+              {starters.map((starter) => (
+                <button
+                  key={starter.name}
+                  type="button"
+                  onClick={() => {
+                    setName(starter.name)
+                    setGoal(starter.goal)
+                  }}
+                  className="h-9 rounded-full border border-slate-200 px-3.5 text-sm font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                >
+                  {starter.name}
+                </button>
+              ))}
+            </div>
+            <button type="submit" disabled={!name.trim() || creating} className={primaryButton}>
+              {creating ? 'Creating…' : 'Create agent'}
             </button>
-          )}
-        </div>
-
-        {isEmpty && (
-          <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-neutral-600">
-            Give it a name and a goal. Then run it whenever you need the work done, and the result is
-            saved here.
-          </p>
-        )}
+          </div>
+        </form>
 
         {error && (
           <div
             role="alert"
-            className="mt-6 flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-800"
+            className="mt-6 flex items-start justify-between gap-4 rounded-2xl bg-rose-100 px-5 py-4 text-[15px] leading-relaxed text-rose-900"
           >
             <span className="min-w-0 wrap-anywhere">{error}</span>
             <button
               type="button"
               onClick={() => setError(null)}
-              className="shrink-0 font-medium underline-offset-4 hover:underline"
+              className="shrink-0 font-semibold underline-offset-4 hover:underline"
             >
               Dismiss
             </button>
@@ -226,68 +287,28 @@ export default function Home() {
         )}
 
         {limitReached && (
-          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+          <div className="mt-6 rounded-2xl bg-amber-100 px-5 py-4 text-[15px] leading-relaxed text-amber-950">
             You’ve used all {FREE_LIMIT} free runs this month. You can run agents again on{' '}
-            {nextReset()}.
+            <span className="font-semibold">{nextReset()}</span>.
           </div>
         )}
 
-        {showForm && (
-          <form
-            onSubmit={createAgent}
-            className="mt-8 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-7"
-          >
-            <label htmlFor="agent-name" className="block text-sm font-medium">
-              Name
-            </label>
-            <input
-              id="agent-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Newsletter ideas"
-              autoComplete="off"
-              autoFocus={formOpen}
-              className={`${field} mt-2`}
-            />
-
-            <label htmlFor="agent-goal" className="mt-5 block text-sm font-medium">
-              Goal
-            </label>
-            <textarea
-              id="agent-goal"
-              value={goal}
-              onChange={(event) => setGoal(event.target.value)}
-              rows={4}
-              placeholder="Suggest three newsletter ideas for new freelancers. One line each, no jargon."
-              className={`${field} mt-2 resize-y leading-relaxed`}
-            />
-
-            <div className="mt-6 flex items-center justify-end gap-2">
-              {!isEmpty && (
-                <button type="button" onClick={() => setFormOpen(false)} className={quietButton}>
-                  Cancel
-                </button>
-              )}
-              <button type="submit" disabled={!name.trim() || creating} className={primaryButton}>
-                {creating ? 'Creating…' : 'Create agent'}
-              </button>
-            </div>
-          </form>
-        )}
-
         {!isEmpty && (
-          <ul className="mt-8 space-y-5">
-            {agents.map((agent) => (
-              <AgentCard
-                key={agent.id}
-                agent={agent}
-                runs={runs[agent.id] ?? []}
-                running={runningId === agent.id}
-                disabled={runningId !== null || limitReached}
-                onRun={() => runAgent(agent)}
-              />
-            ))}
-          </ul>
+          <section className="mt-14">
+            <h2 className="text-2xl font-semibold tracking-tight">Your agents</h2>
+            <ul className="mt-5 space-y-6">
+              {agents.map((agent) => (
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  runs={runs[agent.id] ?? []}
+                  running={runningId === agent.id}
+                  disabled={runningId !== null || limitReached}
+                  onRun={() => runAgent(agent)}
+                />
+              ))}
+            </ul>
+          </section>
         )}
       </main>
     </div>
@@ -308,13 +329,18 @@ function AgentCard({
   onRun: () => void
 }) {
   const [latest, ...earlier] = runs
+  const theme = themeFor(agent.name)
 
   return (
-    <li className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-      <div className="flex items-start justify-between gap-5 p-5 sm:p-7">
-        <div className="min-w-0">
-          <h2 className="text-[17px] font-semibold tracking-tight wrap-anywhere">{agent.name}</h2>
-          <p className="mt-1.5 line-clamp-3 max-w-xl text-[15px] leading-relaxed text-neutral-600 wrap-anywhere">
+    <li className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm shadow-indigo-950/5">
+      <div className="flex flex-wrap items-start gap-4 p-3 sm:flex-nowrap sm:p-4">
+        <AgentIcon name={agent.name} running={running} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="text-xl font-semibold tracking-tight wrap-anywhere">{agent.name}</h3>
+            <Status running={running} latest={latest} />
+          </div>
+          <p className="mt-1.5 line-clamp-3 max-w-2xl text-[15px] leading-relaxed text-slate-600 wrap-anywhere">
             {agent.goal || 'No goal set'}
           </p>
         </div>
@@ -323,54 +349,166 @@ function AgentCard({
           onClick={onRun}
           disabled={disabled}
           aria-label={running ? `${agent.name} is running` : `Run ${agent.name}`}
-          className={primaryButton}
+          className={`${primaryButton} w-full sm:w-auto`}
         >
+          {!running && (
+            <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3">
+              <path d="M2.5 1.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L3.4.7a.6.6 0 0 0-.9.5Z" fill="currentColor" />
+            </svg>
+          )}
           {running ? 'Running…' : 'Run'}
         </button>
       </div>
 
-      <div aria-live="polite">
-        {running && (
-          <p className="flex items-center gap-3 border-t border-neutral-200 px-5 py-5 text-[15px] text-neutral-600 sm:px-7">
-            <span className="size-2 animate-pulse rounded-full bg-indigo-600 motion-reduce:animate-none" />
+      {running && (
+        <div className={`mt-2 rounded-2xl p-5 sm:p-6 ${theme.panel}`}>
+          <p role="status" className="text-[15px] font-medium text-slate-800">
             Working on it. This can take up to a minute.
           </p>
-        )}
-      </div>
+          <div aria-hidden="true" className="mt-5 animate-pulse space-y-3 motion-reduce:animate-none">
+            <div className={`h-3 w-11/12 max-w-xl rounded-full ${theme.bar}`} />
+            <div className={`h-3 w-4/5 max-w-lg rounded-full ${theme.bar}`} />
+            <div className={`h-3 w-1/2 max-w-xs rounded-full ${theme.bar}`} />
+          </div>
+        </div>
+      )}
 
-      {latest && (
-        <div className="border-t border-neutral-200 px-5 py-6 sm:px-7">
-          <div className="mb-4 flex items-center justify-between gap-4 text-sm text-neutral-500">
-            <time dateTime={latest.created_at}>{formatTime(latest.created_at)}</time>
+      {latest && !running && (
+        <div className={`mt-2 rounded-2xl p-5 sm:p-6 ${latest.status === 'error' ? 'bg-rose-50' : theme.panel}`}>
+          <div className="mb-4 flex items-center justify-between gap-4 text-sm">
+            <span className="text-slate-600">
+              <span className="font-semibold text-slate-900">Latest result</span>
+              <time dateTime={latest.created_at} className="ml-2.5">
+                {formatTime(latest.created_at)}
+              </time>
+            </span>
             {latest.status !== 'error' && <CopyButton text={latest.result ?? ''} />}
           </div>
           <Result run={latest} />
         </div>
       )}
 
-      {earlier.map((run) => (
-        <details key={run.id} className="group border-t border-neutral-200">
-          <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 text-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900 sm:px-7 [&::-webkit-details-marker]:hidden">
-            <time dateTime={run.created_at} className="shrink-0 text-neutral-500">
-              {formatTime(run.created_at)}
-            </time>
-            <span className="min-w-0 flex-1 truncate text-neutral-600 group-open:invisible">
-              {run.status === 'error' ? 'Run failed' : preview(run.result ?? '')}
-            </span>
-            <svg
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-              className="size-4 shrink-0 text-neutral-500 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-            >
-              <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </summary>
-          <div className="px-5 pb-6 pt-1 sm:px-7">
-            <Result run={run} />
-          </div>
-        </details>
-      ))}
+      {earlier.length > 0 && (
+        <div className="mt-2">
+          {earlier.map((run) => (
+            <details key={run.id} className="group rounded-2xl open:bg-slate-50">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3.5 text-sm transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600 sm:px-6 [&::-webkit-details-marker]:hidden">
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${run.status === 'error' ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                />
+                <time dateTime={run.created_at} className="shrink-0 font-medium text-slate-700">
+                  {formatTime(run.created_at)}
+                </time>
+                <span className="min-w-0 flex-1 truncate text-slate-600 group-open:invisible">
+                  {run.status === 'error' ? 'Run failed' : preview(run.result ?? '')}
+                </span>
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                >
+                  <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </summary>
+              <div className="px-4 pb-6 pt-2 sm:px-6">
+                <Result run={run} />
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
     </li>
+  )
+}
+
+function Status({ running, latest }: { running: boolean; latest?: Run }) {
+  const [label, dot, text] = running
+    ? ['Running', 'bg-indigo-600 animate-pulse motion-reduce:animate-none', 'text-indigo-700']
+    : !latest
+      ? ['Ready to run', 'bg-slate-400', 'text-slate-600']
+      : latest.status === 'error'
+        ? ['Last run failed', 'bg-rose-500', 'text-rose-700']
+        : ['Completed', 'bg-emerald-500', 'text-emerald-700']
+
+  return (
+    <span className={`inline-flex items-center gap-2 text-sm font-medium ${text}`}>
+      <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
+      {label}
+    </span>
+  )
+}
+
+function AgentIcon({ name, running = false }: { name: string; running?: boolean }) {
+  const theme = themeFor(name)
+  const seed = hash(name)
+  const outer = seed % 360
+  const inner = (seed >> 4) % 360
+
+  return (
+    <span className={`flex size-13 shrink-0 items-center justify-center rounded-2xl ${theme.tile}`}>
+      <svg
+        viewBox="0 0 32 32"
+        aria-hidden="true"
+        className={`size-9 ${running ? 'animate-spin [animation-duration:2.5s] motion-reduce:animate-none' : ''}`}
+      >
+        <circle cx="16" cy="16" r="12" fill="none" stroke={theme.track} strokeWidth="2.5" />
+        <g transform={`rotate(${outer} 16 16)`}>
+          <path d="M16 4a12 12 0 0 1 12 12" fill="none" stroke={theme.stroke} strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="28" cy="16" r="3" fill={theme.stroke} />
+        </g>
+        <path
+          d="M16 10a6 6 0 1 1-6 6"
+          fill="none"
+          stroke={theme.stroke}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          transform={`rotate(${inner} 16 16)`}
+        />
+      </svg>
+    </span>
+  )
+}
+
+function Usage({ used }: { used: number }) {
+  const full = used >= FREE_LIMIT
+  const radius = 34
+  const slot = (2 * Math.PI * radius) / FREE_LIMIT
+  const gap = 11
+
+  return (
+    <div className="flex shrink-0 items-center gap-5 self-start rounded-3xl bg-white/70 py-4 pl-4 pr-7 sm:self-auto">
+      <div className="relative size-21">
+        <svg viewBox="0 0 84 84" aria-hidden="true" className="size-full -rotate-90">
+          {Array.from({ length: FREE_LIMIT }, (_, n) => (
+            <circle
+              key={n}
+              cx="42"
+              cy="42"
+              r={radius}
+              fill="none"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={`${slot - gap} ${2 * Math.PI * radius}`}
+              strokeDashoffset={-(n * slot + gap / 2)}
+              className={`transition-colors duration-500 ${n < used ? (full ? 'stroke-amber-500' : 'stroke-indigo-600') : 'stroke-indigo-200'}`}
+            />
+          ))}
+        </svg>
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-2xl font-semibold tabular-nums tracking-tight">
+          {Math.max(0, FREE_LIMIT - used)}
+        </span>
+      </div>
+      <div>
+        <p className="text-[17px] font-semibold tracking-tight">
+          {!full && <span className="sr-only">{FREE_LIMIT - used} </span>}
+          {full ? 'No runs left' : used === FREE_LIMIT - 1 ? 'run left' : 'runs left'}
+        </p>
+        <p className="mt-0.5 text-sm tabular-nums text-slate-700">
+          {used} / {FREE_LIMIT} runs this month
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -378,8 +516,8 @@ function Result({ run }: { run: Run }) {
   if (run.status === 'error') {
     return (
       <div className="text-[15px] leading-relaxed">
-        <p className="font-medium text-red-800">This run failed</p>
-        <p className="mt-1 text-neutral-600 wrap-anywhere">{run.result}</p>
+        <p className="font-semibold text-rose-800">This run failed</p>
+        <p className="mt-1 text-slate-700 wrap-anywhere">{run.result}</p>
       </div>
     )
   }
@@ -403,34 +541,33 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={copy}
-      className="-my-1 rounded-md px-2 py-1 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-neutral-900"
+      className="-my-1 rounded-md px-2 py-1 font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
     >
       {copied ? 'Copied' : 'Copy'}
     </button>
   )
 }
 
-function Usage({ used }: { used: number }) {
-  const percent = Math.min(100, (used / FREE_LIMIT) * 100)
+function Orbits() {
   return (
-    <div className="flex shrink-0 items-center gap-3">
-      <span aria-hidden="true" className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-neutral-200 sm:block">
-        <span
-          className={`block h-full rounded-full ${used >= FREE_LIMIT ? 'bg-amber-500' : 'bg-indigo-600'}`}
-          style={{ width: `${percent}%` }}
-        />
-      </span>
-      <span className="tabular-nums">
-        {used} / {FREE_LIMIT} runs this month
-      </span>
-    </div>
+    <svg
+      viewBox="0 0 800 800"
+      aria-hidden="true"
+      className="pointer-events-none absolute -right-52 -top-72 size-[800px] text-indigo-500"
+    >
+      {[150, 235, 320, 398].map((r) => (
+        <circle key={r} cx="400" cy="400" r={r} fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1.5" />
+      ))}
+      <circle cx="173.7" cy="626.3" r="9" fill="currentColor" fillOpacity="0.45" />
+      <circle cx="282.5" cy="603.5" r="6" fill="currentColor" fillOpacity="0.35" />
+    </svg>
   )
 }
 
 function Mark() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
-      <circle cx="11" cy="12" r="8.5" fill="none" stroke="#a5adee" strokeWidth="2.5" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-7">
+      <circle cx="11" cy="12" r="8.5" fill="none" stroke="#8f99ec" strokeWidth="2.5" />
       <path d="M11 3.5A8.5 8.5 0 0 1 19.5 12" fill="none" stroke="#3f4bd8" strokeWidth="2.5" />
       <circle cx="19.5" cy="12" r="2.75" fill="#3f4bd8" />
     </svg>
@@ -439,16 +576,25 @@ function Mark() {
 
 function LoadingScreen() {
   return (
-    <div role="status" className="min-h-screen bg-neutral-50 scheme-light">
+    <div role="status" className="min-h-screen bg-slate-50 scheme-light">
       <span className="sr-only">Loading your agents</span>
-      <div className="h-16 border-b border-neutral-200 bg-white" />
-      <div className="mx-auto max-w-4xl animate-pulse px-5 pt-10 motion-reduce:animate-none sm:px-8 sm:pt-14">
-        <div className="h-8 w-44 rounded-lg bg-neutral-200" />
-        <div className="mt-8 h-40 rounded-2xl bg-neutral-200/60" />
-        <div className="mt-5 h-40 rounded-2xl bg-neutral-200/60" />
+      <div className="h-96 bg-linear-to-br from-indigo-200 via-indigo-100 to-sky-100" />
+      <div className="mx-auto -mt-32 max-w-5xl px-5 sm:px-8">
+        <div className="h-64 rounded-3xl bg-white shadow-xl shadow-indigo-950/10" />
+        <div className="mt-14 h-48 animate-pulse rounded-3xl bg-slate-200/70 motion-reduce:animate-none" />
       </div>
     </div>
   )
+}
+
+function hash(value: string) {
+  let total = 0
+  for (const char of value.toLowerCase()) total = (total * 31 + char.charCodeAt(0)) >>> 0
+  return total
+}
+
+function themeFor(name: string) {
+  return themes[hash(name) % themes.length]
 }
 
 function Markdown({ text }: { text: string }) {
@@ -488,7 +634,7 @@ function Markdown({ text }: { text: string }) {
       while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++])
       i++
       blocks.push(
-        <pre key={key} className="overflow-x-auto rounded-lg bg-neutral-100 p-4 font-mono text-[13px] leading-relaxed">
+        <pre key={key} className="overflow-x-auto rounded-lg bg-white/80 p-4 font-mono text-[13px] leading-relaxed">
           <code>{code.join('\n')}</code>
         </pre>
       )
@@ -498,7 +644,7 @@ function Markdown({ text }: { text: string }) {
     const title = line.match(heading)
     if (title) {
       blocks.push(
-        <h3 key={key} className={`pt-2 font-semibold tracking-tight text-neutral-900 first:pt-0 ${title[1].length < 3 ? 'text-[17px]' : ''}`}>
+        <h3 key={key} className={`pt-2 font-semibold tracking-tight text-slate-900 first:pt-0 ${title[1].length < 3 ? 'text-[17px]' : ''}`}>
           {inline(title[2])}
         </h3>
       )
@@ -507,7 +653,7 @@ function Markdown({ text }: { text: string }) {
     }
 
     if (rule.test(line)) {
-      blocks.push(<hr key={key} className="border-neutral-200" />)
+      blocks.push(<hr key={key} className="border-slate-900/10" />)
       i++
       continue
     }
@@ -523,7 +669,7 @@ function Markdown({ text }: { text: string }) {
             <thead>
               <tr>
                 {head.map((cell, c) => (
-                  <th key={c} className="border-b border-neutral-300 py-2 pr-5 font-semibold text-neutral-900">
+                  <th key={c} className="border-b border-slate-900/20 py-2 pr-5 font-semibold text-slate-900">
                     {inline(cell)}
                   </th>
                 ))}
@@ -533,7 +679,7 @@ function Markdown({ text }: { text: string }) {
               {rows.map((row, r) => (
                 <tr key={r}>
                   {row.map((cell, c) => (
-                    <td key={c} className="border-b border-neutral-200 py-2 pr-5 align-top">
+                    <td key={c} className="border-b border-slate-900/10 py-2 pr-5 align-top">
                       {inline(cell)}
                     </td>
                   ))}
@@ -573,7 +719,7 @@ function Markdown({ text }: { text: string }) {
         <List
           key={key}
           start={ordered ? start : undefined}
-          className={`space-y-1.5 pl-5 marker:text-neutral-500 ${ordered ? 'list-decimal' : 'list-disc'}`}
+          className={`space-y-1.5 pl-5 marker:text-slate-500 ${ordered ? 'list-decimal' : 'list-disc'}`}
         >
           {items.map((item, n) => (
             <li key={n} className={`pl-1 ${item.nested ? 'ml-5 list-disc' : ''}`} {...(ordered && !item.nested ? { value: start + items.slice(0, n).filter((other) => !other.nested).length } : {})}>
@@ -589,7 +735,7 @@ function Markdown({ text }: { text: string }) {
       const quote: string[] = []
       while (i < lines.length && lines[i].startsWith('>')) quote.push(lines[i++].replace(/^>\s?/, ''))
       blocks.push(
-        <blockquote key={key} className="whitespace-pre-line border-l-2 border-neutral-300 pl-4 text-neutral-600">
+        <blockquote key={key} className="whitespace-pre-line border-l-2 border-slate-900/20 pl-4 text-slate-600">
           {inline(quote.join('\n'))}
         </blockquote>
       )
@@ -606,7 +752,7 @@ function Markdown({ text }: { text: string }) {
   }
 
   return (
-    <div className="max-w-[68ch] space-y-4 text-[15px] leading-7 text-neutral-800 wrap-anywhere">{blocks}</div>
+    <div className="max-w-[68ch] space-y-4 text-[15px] leading-7 text-slate-800 wrap-anywhere">{blocks}</div>
   )
 }
 
@@ -617,14 +763,14 @@ function inline(text: string): ReactNode[] {
     .map((part, n) => {
       if (/^`[^`]+`$/.test(part)) {
         return (
-          <code key={n} className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[13px]">
+          <code key={n} className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[13px]">
             {part.slice(1, -1)}
           </code>
         )
       }
       if (/^\*\*[^*]+\*\*$/.test(part)) {
         return (
-          <strong key={n} className="font-semibold text-neutral-900">
+          <strong key={n} className="font-semibold text-slate-900">
             {part.slice(2, -2)}
           </strong>
         )
@@ -653,12 +799,14 @@ function preview(text: string) {
 }
 
 function formatTime(value: string) {
-  return new Date(value).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  const date = new Date(value)
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  if (date.toDateString() === new Date().toDateString()) return `Today, ${time}`
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`
+  return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`
 }
 
 function nextReset() {
