@@ -30,7 +30,6 @@ export default function Home() {
       .order('created_at', { ascending: false })
     setAgents(agentsData || [])
 
-    // Load recent runs for each agent
     if (agentsData && agentsData.length > 0) {
       const agentIds = agentsData.map(a => a.id)
       const { data: runsData } = await supabase
@@ -49,7 +48,6 @@ export default function Home() {
       setRuns(grouped)
     }
 
-    // Count runs this month
     const startOfMonth = new Date()
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
@@ -123,14 +121,14 @@ export default function Home() {
               placeholder="Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full border border-neutral-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="w-full border border-neutral-300 rounded-lg px-3.5 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
             <textarea
               placeholder="What should this agent do?"
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               rows={3}
-              className="w-full border border-neutral-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+              className="w-full border border-neutral-300 rounded-lg px-3.5 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
             />
             <button
               onClick={createAgent}
