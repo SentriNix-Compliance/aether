@@ -3,7 +3,9 @@ import { createClient } from '@/lib/supabase'
 
 export async function POST(request: Request) {
   try {
-    const { goal, agentId } = await request.json()
+    const body = await request.json()
+    const goal = body.goal
+    const agentId = body.agentId
 
     if (!goal) {
       return NextResponse.json({ error: 'No goal provided' }, { status: 400 })
@@ -16,10 +18,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
     }
 
-    // Fetch last 3 results for this agent (memory)
-    let memory = ''
+    let memorySection = ''
+
     if (agentId) {
-      const { data: pastRuns } = await supabase
+      const { data: pastRuns, error } = await supabase
         .from('agent_runs')
         .select('result, created_at')
         .eq('agent_id', agentId)
@@ -27,14 +29,16 @@ export async function POST(request: Request) {
         .order('created_at', { ascending: false })
         .limit(3)
 
-      if (pastRuns && pastRuns.length > 0) {
-        memory = pastRuns
-          .map((run, i) => `Previous result ${i + 1} (${new Date(run.created_at).toLocaleDateString()}):\n${run.result}`)
-          .join('\n\n---\n\n')
+      if (!error && pastRuns && pastRuns.length > 0) {
+        memorySection = pastRuns
+          .map((run, index) => {
+            const date = new Date(run.created_at).toLocaleString()
+            return `--- Previous result ${index + 1} (${date}) ---\n${run.result}`
+          })
+          .join('\n\n')
       }
     }
 
-    // Web search
     let searchContext = 'No web search results available.'
     try {
       const tavilyRes = await fetch('https://api.tavily.com/search', {
@@ -53,28 +57,27 @@ export async function POST(request: Request) {
       if (tavilyRes.ok) {
         const data = await tavilyRes.json()
         const parts: string[] = []
-        if (data.answer) parts.push(`Answer: ${data.answer}`)
+        if (data.answer) parts.push(data.answer)
         if (data.results?.length) {
-          parts.push(
-            data.results
-              .map((r: any, i: number) => `[${i + 1}] ${r.title}\n${r.content}`)
-              .join('\n\n')
-          )
+          parts.push(data.results.map((r: any) => `${r.title}: ${r.content}`).join('\n\n'))
         }
         if (parts.length) searchContext = parts.join('\n\n')
       }
     } catch {
-      // Continue without search
+      // ignore
     }
 
-    const prompt = `You are a persistent AI agent. Use previous results (memory) and web search results to answer the goal. Be consistent with past work when relevant.
+    const prompt = `You are a persistent AI agent with memory of your previous results for this user.
 
-${memory ? `Memory (previous results):\n${memory}\n\n` : ''}User goal: ${goal}
+${memorySection ? `YOUR PREVIOUS RESULTS (use these for context):\n${memorySection}\n\n` : 'No previous results yet.\n\n'}CURRENT GOAL: ${goal}
 
-Web search results:
+WEB SEARCH RESULTS:
 ${searchContext}
 
-Answer the goal. Reference previous results if they are relevant.`
+Instructions:
+- If previous results exist, reference them when relevant.
+- Do not say you do not have previous results if they are provided above.
+- Answer the current goal.`
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
