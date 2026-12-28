@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase'
 
-const FREE_LIMIT = 5
+const FREE_LIMIT = 50
 const RESULTS_SHOWN = 3
 
 type Agent = {
