@@ -182,7 +182,7 @@ export default function Home() {
       const response = await fetch('/api/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ goal: agent.goal || 'Help the user' }),
+        body: body: JSON.stringify({ goal: agent.goal || 'Help the user', agentId: agent.id }),
       })
       const data: { result?: string; error?: string } = await response.json()
 
