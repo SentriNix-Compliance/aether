@@ -21,25 +21,17 @@ export async function POST(request: Request) {
         tools: [
           {
             name: 'web_search',
-            description: 'Search the web for current information. Use this when the user needs up-to-date facts, news, research, or anything you are not certain about.',
+            description: 'Search the web for current information. Use this when you need up-to-date facts, news, research, or data.',
             input_schema: {
               type: 'object',
               properties: {
-                query: {
-                  type: 'string',
-                  description: 'The search query'
-                }
+                query: { type: 'string', description: 'The search query' }
               },
               required: ['query']
             }
           }
         ],
-        messages: [
-          {
-            role: 'user',
-            content: goal
-          }
-        ]
+        messages: [{ role: 'user', content: goal }]
       })
     })
 
@@ -52,15 +44,29 @@ export async function POST(request: Request) {
     if (data.stop_reason === 'tool_use') {
       const toolUse = data.content.find((block: any) => block.type === 'tool_use')
 
-      if (toolUse && toolUse.name === 'web_search') {
+      if (toolUse?.name === 'web_search') {
         const searchQuery = toolUse.input.query
+        let searchResult = 'No results found.'
 
-        const searchRes = await fetch(
-          `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1`
-        )
-        const searchData = await searchRes.json()
+        try {
+          const searchRes = await fetch('https://api.tavily.com/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              api_key: process.env.TAVILY_API_KEY,
+              query: searchQuery,
+              max_results: 5,
+              include_answer: true
+            })
+          })
 
-        const searchResult = searchData.AbstractText || searchData.Abstract || 'No clear result found. Try a more specific query.'
+          if (searchRes.ok) {
+            const searchData = await searchRes.json()
+            searchResult = searchData.answer || searchData.results?.map((r: any) => r.content).join('\n\n') || searchResult
+          }
+        } catch {
+          searchResult = 'Search failed. Answer based on your knowledge.'
+        }
 
         const followUp = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
@@ -77,13 +83,7 @@ export async function POST(request: Request) {
               { role: 'assistant', content: data.content },
               {
                 role: 'user',
-                content: [
-                  {
-                    type: 'tool_result',
-                    tool_use_id: toolUse.id,
-                    content: searchResult
-                  }
-                ]
+                content: [{ type: 'tool_result', tool_use_id: toolUse.id, content: searchResult }]
               }
             ]
           })
