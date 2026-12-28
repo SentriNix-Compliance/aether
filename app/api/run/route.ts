@@ -13,9 +13,11 @@ export async function POST(request: Request) {
     try {
       const tavilyRes = await fetch('https://api.tavily.com/search', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.TAVILY_API_KEY}`
+        },
         body: JSON.stringify({
-          api_key: process.env.TAVILY_API_KEY,
           query: goal,
           max_results: 5,
           include_answer: true
@@ -35,20 +37,21 @@ export async function POST(request: Request) {
         }
         if (parts.length) searchContext = parts.join('\n\n')
       } else {
-        searchContext = `Search API returned status ${tavilyRes.status}`
+        const errorText = await tavilyRes.text()
+        searchContext = `Search API returned ${tavilyRes.status}: ${errorText}`
       }
     } catch (err: any) {
       searchContext = `Search error: ${err.message}`
     }
 
-    const prompt = `You are an AI agent. Use the web search results below to answer the user's goal. Do not say you cannot search the web. Base your answer on the results provided.
+    const prompt = `You are an AI agent. Use the web search results below to answer the user's goal. Do not claim you cannot search the web.
 
 User goal: ${goal}
 
 Web search results:
 ${searchContext}
 
-Answer the goal using the search results above.`
+Answer the goal using the search results above. If the results are useful, base your answer on them.`
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
