@@ -8,7 +8,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No goal provided' }, { status: 400 })
     }
 
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    // First call — let Claude decide if it needs to search
+    const firstResponse = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -35,83 +36,88 @@ export async function POST(request: Request) {
       })
     })
 
-    const data = await response.json()
+    const firstData = await firstResponse.json()
 
-    if (data.error) {
-      return NextResponse.json({ error: data.error.message || 'Claude API error' }, { status: 500 })
+    if (firstData.error) {
+      return NextResponse.json({ error: firstData.error.message }, { status: 500 })
     }
 
-    if (data.stop_reason === 'tool_use') {
-      const toolUse = data.content?.find((block: any) => block.type === 'tool_use')
+    // If Claude wants to use the tool
+    if (firstData.stop_reason === 'tool_use') {
+      const toolUseBlock = firstData.content.find((b: any) => b.type === 'tool_use')
 
-      if (toolUse?.name === 'web_search') {
-        const searchQuery = toolUse.input?.query || goal
-        let searchResult = 'No results found.'
+      if (!toolUseBlock) {
+        return NextResponse.json({ error: 'Tool use requested but no tool_use block found' }, { status: 500 })
+      }
 
-        try {
-          const searchRes = await fetch('https://api.tavily.com/search', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              api_key: process.env.TAVILY_API_KEY,
-              query: searchQuery,
-              max_results: 5,
-              include_answer: true
-            })
-          })
+      const query = toolUseBlock.input?.query || goal
+      let searchContent = 'No results found.'
 
-          if (searchRes.ok) {
-            const searchData = await searchRes.json()
-            searchResult = searchData.answer ||
-              searchData.results?.map((r: any) => `${r.title}: ${r.content}`).join('\n\n') ||
-              'No results found.'
-          }
-        } catch {
-          searchResult = 'Search failed.'
-        }
-
-        const followUp = await fetch('https://api.anthropic.com/v1/messages', {
+      try {
+        const tavilyRes = await fetch('https://api.tavily.com/search', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': process.env.ANTHROPIC_API_KEY!,
-            'anthropic-version': '2023-06-01'
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'claude-sonnet-5-5',
-            max_tokens: 1024,
-            messages: [
-              { role: 'user', content: goal },
-              { role: 'assistant', content: data.content },
-              {
-                role: 'user',
-                content: [
-                  {
-                    type: 'tool_result',
-                    tool_use_id: toolUse.id,
-                    content: searchResult
-                  }
-                ]
-              }
-            ]
+            api_key: process.env.TAVILY_API_KEY,
+            query,
+            max_results: 5,
+            include_answer: true
           })
         })
 
-        const followUpData = await followUp.json()
-
-        if (followUpData.error) {
-          return NextResponse.json({ error: followUpData.error.message }, { status: 500 })
+        if (tavilyRes.ok) {
+          const tavilyData = await tavilyRes.json()
+          searchContent = tavilyData.answer ||
+            tavilyData.results?.map((r: any) => `${r.title}\n${r.content}`).join('\n\n') ||
+            'No results found.'
         }
-
-        const textBlock = followUpData.content?.find((b: any) => b.type === 'text')
-        return NextResponse.json({ result: textBlock?.text || 'No text in follow-up' })
+      } catch {
+        searchContent = 'Search request failed.'
       }
+
+      // Second call — return the tool result correctly
+      const secondResponse = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.ANTHROPIC_API_KEY!,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-5-5',
+          max_tokens: 1024,
+          messages: [
+            { role: 'user', content: goal },
+            { role: 'assistant', content: firstData.content },
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'tool_result',
+                  tool_use_id: toolUseBlock.id,
+                  content: searchContent
+                }
+              ]
+            }
+          ]
+        })
+      })
+
+      const secondData = await secondResponse.json()
+
+      if (secondData.error) {
+        return NextResponse.json({ error: secondData.error.message }, { status: 500 })
+      }
+
+      const finalText = secondData.content?.find((b: any) => b.type === 'text')?.text
+      return NextResponse.json({ result: finalText || 'No final text returned' })
     }
 
-    const textBlock = data.content?.find((b: any) => b.type === 'text')
-    return NextResponse.json({ result: textBlock?.text || 'No text response' })
+    // No tool needed — return normal response
+    const text = firstData.content?.find((b: any) => b.type === 'text')?.text
+    return NextResponse.json({ result: text || 'No text returned' })
 
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 })
+    return NextResponse.json({ error: error.message || 'Unexpected error' }, { status: 500 })
   }
 }
