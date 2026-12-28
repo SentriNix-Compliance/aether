@@ -16,7 +16,7 @@ export async function POST(request: Request) {
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-5-5',
         max_tokens: 1024,
         tools: [
           {
@@ -49,14 +49,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: data.error.message || 'Claude API error' }, { status: 500 })
     }
 
-    // Handle tool use
     if (data.stop_reason === 'tool_use') {
       const toolUse = data.content.find((block: any) => block.type === 'tool_use')
 
       if (toolUse && toolUse.name === 'web_search') {
         const searchQuery = toolUse.input.query
 
-        // Perform search (using a simple free endpoint or replace with your preferred search API)
         const searchRes = await fetch(
           `https://api.duckduckgo.com/?q=${encodeURIComponent(searchQuery)}&format=json&no_html=1`
         )
@@ -64,7 +62,6 @@ export async function POST(request: Request) {
 
         const searchResult = searchData.AbstractText || searchData.Abstract || 'No clear result found. Try a more specific query.'
 
-        // Send result back to Claude
         const followUp = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: {
@@ -73,7 +70,7 @@ export async function POST(request: Request) {
             'anthropic-version': '2023-06-01'
           },
           body: JSON.stringify({
-            model: 'claude-sonnet-4-20250514',
+            model: 'claude-sonnet-5-5',
             max_tokens: 1024,
             messages: [
               { role: 'user', content: goal },
@@ -98,7 +95,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // Normal text response
     const textBlock = data.content?.find((block: any) => block.type === 'text')
     return NextResponse.json({ result: textBlock?.text || 'No response' })
 
