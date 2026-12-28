@@ -8,8 +8,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No goal provided' }, { status: 400 })
     }
 
-    // Always attempt a web search first for the goal
-    let searchContext = ''
+    let searchContext = 'No web search results available.'
+
     try {
       const tavilyRes = await fetch('https://api.tavily.com/search', {
         method: 'POST',
@@ -24,19 +24,31 @@ export async function POST(request: Request) {
 
       if (tavilyRes.ok) {
         const data = await tavilyRes.json()
-        const answer = data.answer ? `Summary: ${data.answer}\n\n` : ''
-        const results = data.results
-          ?.map((r: any) => `${r.title}\n${r.content}`)
-          .join('\n\n') || ''
-        searchContext = answer + results
+        const parts: string[] = []
+        if (data.answer) parts.push(`Answer: ${data.answer}`)
+        if (data.results?.length) {
+          parts.push(
+            data.results
+              .map((r: any, i: number) => `[${i + 1}] ${r.title}\n${r.content}`)
+              .join('\n\n')
+          )
+        }
+        if (parts.length) searchContext = parts.join('\n\n')
+      } else {
+        searchContext = `Search API returned status ${tavilyRes.status}`
       }
-    } catch {
-      // Continue without search if it fails
+    } catch (err: any) {
+      searchContext = `Search error: ${err.message}`
     }
 
-    const userMessage = searchContext
-      ? `Goal: ${goal}\n\nWeb search results:\n${searchContext}\n\nUse the search results above to answer the goal. If the results are not relevant, say so and answer based on your knowledge.`
-      : goal
+    const prompt = `You are an AI agent. Use the web search results below to answer the user's goal. Do not say you cannot search the web. Base your answer on the results provided.
+
+User goal: ${goal}
+
+Web search results:
+${searchContext}
+
+Answer the goal using the search results above.`
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -48,7 +60,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: 'claude-sonnet-5-5',
         max_tokens: 1024,
-        messages: [{ role: 'user', content: userMessage }]
+        messages: [{ role: 'user', content: prompt }]
       })
     })
 
