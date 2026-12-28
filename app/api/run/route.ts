@@ -38,10 +38,9 @@ export async function POST(request: Request) {
     const data = await response.json()
 
     if (data.error) {
-      return NextResponse.json({ error: data.error.message || JSON.stringify(data.error) }, { status: 500 })
+      return NextResponse.json({ error: data.error.message || 'Claude API error' }, { status: 500 })
     }
 
-    // Tool use path
     if (data.stop_reason === 'tool_use') {
       const toolUse = data.content?.find((block: any) => block.type === 'tool_use')
 
@@ -63,14 +62,12 @@ export async function POST(request: Request) {
 
           if (searchRes.ok) {
             const searchData = await searchRes.json()
-            searchResult = searchData.answer || 
-              searchData.results?.map((r: any) => `${r.title}: ${r.content}`).join('\n\n') || 
+            searchResult = searchData.answer ||
+              searchData.results?.map((r: any) => `${r.title}: ${r.content}`).join('\n\n') ||
               'No results found.'
-          } else {
-            searchResult = `Search failed with status ${searchRes.status}`
           }
-        } catch (err: any) {
-          searchResult = `Search error: ${err.message}`
+        } catch {
+          searchResult = 'Search failed.'
         }
 
         const followUp = await fetch('https://api.anthropic.com/v1/messages', {
@@ -88,7 +85,13 @@ export async function POST(request: Request) {
               { role: 'assistant', content: data.content },
               {
                 role: 'user',
-                content: [{ type: 'tool_result', tool_use_id: toolUse.id, content: searchResult }]
+                content: [
+                  {
+                    type: 'tool_result',
+                    tool_use_id: toolUse.id,
+                    content: searchResult
+                  }
+                ]
               }
             ]
           })
@@ -97,17 +100,16 @@ export async function POST(request: Request) {
         const followUpData = await followUp.json()
 
         if (followUpData.error) {
-          return NextResponse.json({ error: followUpData.error.message || 'Follow-up error' }, { status: 500 })
+          return NextResponse.json({ error: followUpData.error.message }, { status: 500 })
         }
 
-        const textBlock = followUpData.content?.find((block: any) => block.type === 'text')
-        return NextResponse.json({ result: textBlock?.text || JSON.stringify(followUpData) })
+        const textBlock = followUpData.content?.find((b: any) => b.type === 'text')
+        return NextResponse.json({ result: textBlock?.text || 'No text in follow-up' })
       }
     }
 
-    // Normal text response
-    const textBlock = data.content?.find((block: any) => block.type === 'text')
-    return NextResponse.json({ result: textBlock?.text || JSON.stringify(data) })
+    const textBlock = data.content?.find((b: any) => b.type === 'text')
+    return NextResponse.json({ result: textBlock?.text || 'No text response' })
 
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 })
